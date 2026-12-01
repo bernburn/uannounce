@@ -19,6 +19,10 @@ const statusName = post => post.status === 'published' && post.expiresAt && new 
 const initials = name => name.split(' ').slice(0, 2).map(part => part[0]).join('').toUpperCase();
 
 async function api(endpoint, options = {}) {
+  if (import.meta.env.MODE === 'group-demo') {
+    const { demoApi } = await import('./group-demo.mjs');
+    return demoApi(endpoint, options);
+  }
   const request = { ...options };
   if (options.body && !(options.body instanceof FormData)) {
     request.headers = { 'Content-Type': 'application/json' };
@@ -26,6 +30,9 @@ async function api(endpoint, options = {}) {
   }
   const response = await fetch('/api' + endpoint, request);
   if (response.status === 204) return;
+  if (!response.headers.get('content-type')?.includes('application/json')) {
+    throw new Error('UAnnounce could not reach the server. Try again in a moment.');
+  }
   const result = await response.json();
   if (!response.ok) throw Object.assign(new Error(result.error), { status: response.status });
   return result;
@@ -102,8 +109,8 @@ function Login({ config, onLogin, onRegister }) {
   return <AuthLayout signIn>
       <span className="icon-tile blue login-shield" aria-hidden="true"><Shield size={22}/></span>
       <h2><span className="login-heading-wide">Welcome to UAnnounce</span><span className="login-heading-compact">Sign in</span></h2>
-      <p className="muted">Use your @{config.schoolDomain} email.</p>
-      <form className="sign-in-form" onSubmit={event => { event.preventDefault(); const values = new FormData(event.currentTarget); signIn(values.get('email'), values.get('password')); }}>
+      <p className="muted">{config.groupDemo ? 'Group preview. Choose a demo account below. Changes stay in this browser.' : 'Use your @' + config.schoolDomain + ' email.'}</p>
+      {!config.groupDemo && <form className="sign-in-form" onSubmit={event => { event.preventDefault(); const values = new FormData(event.currentTarget); signIn(values.get('email'), values.get('password')); }}>
         <label>School email<input name="email" type="email" placeholder={'you@' + config.schoolDomain} autoComplete="username" maxLength={254} required/></label>
         <div className="login-password-field">
           <label htmlFor="sign-in-password">Password</label>
@@ -114,7 +121,8 @@ function Login({ config, onLogin, onRegister }) {
         </div>
         {error && <p className="error" role="alert">{error}</p>}
         <AuthSubmit pending={pending}>{pending ? 'Signing in…' : 'Sign in'}</AuthSubmit>
-      </form>
+      </form>}
+      {config.groupDemo && error && <p className="error" role="alert">{error}</p>}
       {config.registrationEnabled && <p className="auth-next">New to UAnnounce? <button type="button" className="text-action" onClick={onRegister}>Create an account</button></p>}
       {config.demo && <div className="demo" data-open={demoOpen}>
         <h3>Try a demo account</h3>
@@ -202,7 +210,7 @@ function Editor({ post, config, onClose, onSave, onFailure }) {
         <label>Status<select name="status" defaultValue={post?.status || 'draft'}><option value="draft">Draft</option><option value="published">Published</option>{post && <option value="archived">Archived</option>}</select></label>
         <label>Expires on (optional)<input type="date" name="expiration" defaultValue={post?.expiresAt?.slice(0,10)}/><small className="muted">End of day, Manila time</small></label>
       </div>
-      <label>Attachment<input name="attachment" type="file" accept=".pdf,.png,.jpg,.jpeg"/><small className="muted">One PDF, PNG, or JPEG up to 5 MB</small></label>
+      {!config.groupDemo && <label>Attachment<input name="attachment" type="file" accept=".pdf,.png,.jpg,.jpeg"/><small className="muted">One PDF, PNG, or JPEG up to 5 MB</small></label>}
       {post?.hasAttachment && <label className="check"><input name="removeAttachment" type="checkbox" value="1"/>Remove {post.fileName}</label>}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="dialog-actions"><button type="button" className="button secondary" onClick={onClose}>Cancel</button><button type="submit" className="button primary" disabled={pending}>{pending ? 'Saving…' : 'Save announcement'}</button></div>
@@ -355,7 +363,7 @@ function Portal({ user, config, onLogout }) {
     ['announcements', 'Announcements', LayoutGrid],
     ['notifications', 'Notifications', Bell],
     ...(writer ? [['manage', 'Manage posts', Archive]] : []),
-    ...(user.role === 'admin' ? [['users', 'User accounts', Users]] : [])
+    ...(user.role === 'admin' && !config.groupDemo ? [['users', 'User accounts', Users]] : [])
   ];
   const heading = navigation.find(item => item[0] === view)?.[1];
   const close = () => setModal(null);

@@ -3,6 +3,10 @@
 
 UAnnounce is a school announcement portal based on the Azure project outline. The local version uses React, Node.js, Express, SQLite, and a private folder for attachments. Azure mode uses the same application with Azure SQL Database and Azure Blob Storage.
 
+## Group preview on Vercel
+
+The Vercel configuration builds a static demo with sample announcements and role shortcuts. Demo edits and read status stay in each browser. School sign-in, registration, account management, and uploads are available in the server-backed app.
+
 ## Run locally
 
 Install Node.js 24 LTS. Extract the archive and open PowerShell in the folder containing `package.json`.
